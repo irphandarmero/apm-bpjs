@@ -1128,7 +1128,8 @@ begin
             jSepItem := SepArr.Get(0) as TJSONObject;
             if (jSepItem.GetValue<string>('tglSep') = FormatDateTime('yyyy-mm-dd', Now)) then
             begin
-              ShowError('Pasien ini telah mendapatkan pelayanan di '+jSepItem.GetValue<string>('ppkPelayanan'));
+              ShowError('Pasien ini telah mendapatkan pelayanan di Poli '+jSepItem.GetValue<string>('poli')+
+              ' '+jSepItem.GetValue<string>('ppkPelayanan'));
               ShowError('Terjadi kesalahan, Silahkan ke Loket Pendaftaran!');
               ClearParameterValue;
               pgUtama.ActivePageIndex := 0;
@@ -1159,7 +1160,7 @@ begin
                 KodePPKAsal := '0190R007';
                 TglRujukan := jSurkon.GetValue<string>('tglTerbit');
 
-                memResponse.Text := bpjs.GetRiwayatSEP(edNoKartu.Text);
+                {memResponse.Text := bpjs.GetRiwayatSEP(edNoKartu.Text);
                 jSep := TJSONObject.ParseJSONValue(memResponse.Text) as TJSONObject;
                 if Assigned(jSep) then
                 try
@@ -1180,7 +1181,16 @@ begin
                   end;
                 finally
                   jSep.Free;
-                end;
+                end;   }
+                dm.qTemp.Close;
+                dm.qTemp.SQL.Text := 'SELECT KDPOLI, KDDIAG, NMDIAG FROM SJP ' +
+                                     'WHERE NOSJP = :NoSep ';
+                dm.qTemp.Prepared;
+                dm.qTemp.Parameters.ParamByName('NoSep').Value := edNoRujukan.Text;
+                dm.qTemp.Open;
+                KodePoliMapping := dm.qTemp.FieldByName('KDPOLI').AsString;
+                memDiagnosa.Text := dm.qTemp.FieldByName('NMDIAG').AsString;
+                KodeDiag := dm.qTemp.FieldByName('KDDIAG').AsString;
               end
               else
               if jSurkon.GetValue<string>('sep.jnsPelayanan') = 'Rawat Jalan' then
@@ -1194,6 +1204,11 @@ begin
   //              ShowMessage('kontrol');
                 try
                   memRequest.Text := bpjs.CekRujukan(RujukanFromSurkon);
+                  if memRequest.Text = 'Data Rujukan Tidak Ditemukan.' then
+                  begin
+                    // Jika Faskes 1 gagal/error, coba Faskes 2
+                    memRequest.Text := bpjs.CekRujukanFaskes2(RujukanFromSurkon);
+                  end;
                   jRujukan := TJSONObject.ParseJSONValue(memRequest.Text) as TJSONObject;
                   if Assigned(jRujukan) then
                   try
@@ -1207,18 +1222,18 @@ begin
                   end;
                 except
                   // Jika Faskes 1 gagal/error, coba Faskes 2
-                  memRequest.Text := bpjs.CekRujukanFaskes2(RujukanFromSurkon);
-                  jRujukan := TJSONObject.ParseJSONValue(memRequest.Text) as TJSONObject;
-                  if Assigned(jRujukan) then
-                  try
-                    KodeDiag    := jRujukan.GetValue<string>('rujukan.diagnosa.kode');
-                    AsalRujukan := jRujukan.GetValue<string>('asalFaskes');
-                    KodePPKAsal := jRujukan.GetValue<string>('rujukan.provPerujuk.kode');
-                    TglRujukan  := jRujukan.GetValue<string>('rujukan.tglKunjungan');
-                    memDiagnosa.Text := KodeDiag + ' - ' + jRujukan.GetValue<string>('rujukan.diagnosa.nama');
-                  finally
-                    jRujukan.Free; // Bersihkan memori Faskes 2
-                  end;
+//                  memRequest.Text := bpjs.CekRujukanFaskes2(RujukanFromSurkon);
+//                  jRujukan := TJSONObject.ParseJSONValue(memRequest.Text) as TJSONObject;
+//                  if Assigned(jRujukan) then
+//                  try
+//                    KodeDiag    := jRujukan.GetValue<string>('rujukan.diagnosa.kode');
+//                    AsalRujukan := jRujukan.GetValue<string>('asalFaskes');
+//                    KodePPKAsal := jRujukan.GetValue<string>('rujukan.provPerujuk.kode');
+//                    TglRujukan  := jRujukan.GetValue<string>('rujukan.tglKunjungan');
+//                    memDiagnosa.Text := KodeDiag + ' - ' + jRujukan.GetValue<string>('rujukan.diagnosa.nama');
+//                  finally
+//                    jRujukan.Free; // Bersihkan memori Faskes 2
+//                  end;
                 end;
               end;
             finally
